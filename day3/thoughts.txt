@@ -1,0 +1,55 @@
+#...#..
+.......
+..#...#
+.......
+#...#..
+.......
+..#...#
+
+0,0 0,4
+5,0 5,4
+
+square made if 2 rows have 2 of the same columns
+2 of the same columns makes 1 square
+3 of the same columns makes 3 squares
+#.#.#.#
+#.#.#.#
+4 makes 6? 
+#.#.#.#.#
+#.#.#.#.#
+5 makes 10
+bro what is this pattern
+#.#.#.#.#.#
+#.#.#.#.#.#
+6 makes 
+
+n-1 sizes of square
+each increase means you can make 1 more of each size of square (shift one to the right)
+each increase also adds one size, which is can only be made once (corner to corner) (can be included in above rule since before this size was 0)
+if n = 5
+x = +(n-1)+(n-2)+(n-3)...
+I swear there's math for this that I forgot bc calc2 was ass
+That's factorial genius...
+(n-1)!
+no wait that's * isnt it what's plus
+I cheated I googled it bc again, calc2. its called a triangular number
+But I understand the derivation of the formula so its not cheating anymore!
+eq can be written 2 ways, forward and backward basically
+S = 1 + 2 + 3 + ... (n-2) + (n-1) + n
+S = n + (n-1) + (n-2) + ... 3 + 2 + 1
+Add them together
+2S = (n+1) + (n-2+1) + (n-2+3) + ... same 3 terms
+2S = (n+1) + (n+1) + (n+1) + ...
+since each of the first two equations went from 1 to n, should be n terms
+2S = n(n+1)
+S = n(n+1)/2
+hell yeah
+WAIT but our starts from n-1, so sub that for n
+S = (n-1)(n)/2
+cool run it
+
+we still need to find duplicate col nums in rows
+only check below self to rule out duplicates
+each row can just be a list of columns with trees
+I think we can do set operation (union? I was wrong its intersection (&)) to get elements in both, feed len to formula
+he cooking
