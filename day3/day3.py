@@ -13,10 +13,20 @@ class Map:
             ])
             for row_text in text_lines
         ]
+        self.width = len(text_lines[0])
+        self.height = len(text_lines)
 
     def _2_row_squares(self, idx1, idx2):
-        n = len(self.sets[idx1] & self.sets[idx2])
-        return (n-1)*(n)/2
+        common_cols = self.sets[idx1] & self.sets[idx2]
+        row_dist = abs(idx2 - idx1)
+
+        # col is left side of square if another col is row_dist to the right
+        squares = 0
+        for col in common_cols:
+            right_col = col + row_dist
+            if right_col in common_cols:
+                squares += 1
+        return squares
 
     def get_squares(self):
         square_count = 0
@@ -26,13 +36,6 @@ class Map:
             if idx1 != 0:
                 for idx2 in range(0, idx1):
                     # debug garbage
-                    l2 = list(self.sets[idx2])
-                    l1 = list(self.sets[idx1])
-                    l2.sort()
-                    l1.sort()
-                    print(l2)
-                    print(l1)
-                    print()
                     found_squares = self._2_row_squares(idx1, idx2)
                     square_count += found_squares
         return int(square_count)

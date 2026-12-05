@@ -53,3 +53,11 @@ only check below self to rule out duplicates
 each row can just be a list of columns with trees
 I think we can do set operation (union? I was wrong its intersection (&)) to get elements in both, feed len to formula
 he cooking
+
+oh my god its a SQUARE NOT A RECTANGLE
+
+just need a way to pick squares out of all cols
+squares are same if col1-col2 == row1-row2
+we have a list of columns, can get diff of idxs
+for each common col check if col+row diff is in list. easy
+I'm so glad all that MATH WAS FOR NOTHING itwasntthatbaddude

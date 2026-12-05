@@ -1,0 +1,11 @@
+they can be ROTATED???
+HOW DO I EVEN DO THAT
+
+Ok so I think we still check grid aligned the same way
+Then with those same 2 rows, get every combination of 1 tree in each row
+find the relationship between those 2 trees (2D vector)
+wait no the vector is cooking
+for the vector between the 2 trees, invert it (swap x and y) and that vector from each of those trees should point to the other 2 corners
+that feels like a lot to check for every combination of 2 squares tho
+eh whatever
+that actually works for grid aligned too so fuck that stuff
