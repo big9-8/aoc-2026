@@ -88,17 +88,18 @@ class Map:
                 col = -1 * col_dist
             )
 
-            if self._check_2_rotated(vec_a, tree1, tree2): 
-                squares += 1
-
             # flip row sign
             vec_b = Vector(
                 row = -1 * row_dist, 
                 col = col_dist
             )
 
-            if self._check_2_rotated(vec_b, tree1, tree2): 
-                squares += 1
+            if vec_a.col > 0:
+                if self._check_2_rotated(vec_a, tree1, tree2): 
+                    squares += 1
+            else:
+                if self._check_2_rotated(vec_b, tree1, tree2): 
+                    squares += 1
 
         return squares
 
