@@ -12,7 +12,7 @@ def check_array_for_solution(array:np.array) -> bool:
             return False
     return True
 
-def pt1(barcodes:list[list]):
+def pt1(barcodes:list[str]) -> int:
     count = 0
     for barcode in barcodes:
 
@@ -53,6 +53,11 @@ def pt1(barcodes:list[list]):
 
     return count
 
+def pt2(barcodes:list[str]) -> int:
+    '''sometimes it literally just works'''
+    barcode = [''.join(barcodes)]
+    return pt1(barcode)
+
 def read_barcodes(input_file:str) -> list[list]:
     '''read input in'''
     with open(input_file) as f:
@@ -73,3 +78,5 @@ if __name__ == "__main__":
     barcodes = read_barcodes(args.barcodes)
     ans1 = pt1(barcodes)
     print(ans1)
+    ans2 = pt2(barcodes)
+    print(ans2)
