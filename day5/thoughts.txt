@@ -1,0 +1,21 @@
+bro octal?
+so the base 8 version of the given base 10
+if we were going from base 8 to base 10, say for 173:
+    3 = 3
+    70 = 8 * 8 + 6 = 10 * 10 + 6 = 106
+    100 = (8 * 8) + (8 * 4) + 4 = (100) + 32 + 4 = 136
+    245
+
+so that is somehow close to if 173 was base 10 and go to base 8, but its supposed to be 255
+we were close. see how many of the largest power of 8 fits in the number. how many fit is the digit
+
+    173 => 64 * 2 = 128 => 173 - 128 = 45
+    45 => 8 * 5 = 40 => 45 - 40 = 5
+    5 => 1 * 5
+
+there it is. how do we get there
+    try each power of 8, integer divide, if it's >= 10 try the next power
+    when its not >= 10, the result is a digit, num % power is the new number
+    repeat with next power down
+
+dude part 2 is a war crime
