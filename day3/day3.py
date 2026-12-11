@@ -2,34 +2,9 @@ import argparse
 from typing import Optional, NamedTuple
 import itertools
 
-from dataclasses import dataclass
-
-trees = []
-
 class Vector(NamedTuple):
     row:int
     col:int
-
-# I know but its fine
-@dataclass
-class Square:
-    tree1:Vector
-    tree2:Vector
-    found1:Vector
-    found2:Vector
-    vector:Vector
-
-    def __eq__(self, other):
-        return type(self) == type(other) and self.set == other.set
-
-    @property
-    def set(self):
-        return {
-            self.tree1,
-            self.tree2,
-            self.found1,
-            self.found2,
-        }
 
 class Map:
     def __init__(self, text_lines:list[str]):
@@ -83,13 +58,6 @@ class Map:
         if self._check_vector_bounds(test_2) and self._check_vector_bounds(test_1):
             # if both tests have trees
             if test_2.col in self.sets[test_2.row] and test_1.col in self.sets[test_1.row]:
-                trees.append(Square(
-                    tree1, 
-                    tree2, 
-                    test_1, 
-                    test_2,
-                    test_vector
-                ))
                 return True
         return False
 
@@ -185,12 +153,4 @@ if __name__ == "__main__":
     ans1 = map.get_grid_squares()
     print(ans1)
     ans2 = map.get_all_squares()
-
-    # debug garbage
-    for idx, tree_square in enumerate(trees):
-        test = trees[0:idx-1]+['AHHH']+trees[idx+1:-1]
-        if tree_square in test:
-            print(idx, test.index(tree_square))
-
     print(ans2)
-    pass
