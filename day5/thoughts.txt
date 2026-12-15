@@ -19,3 +19,37 @@ there it is. how do we get there
     repeat with next power down
 
 dude part 2 is a war crime
+
+JOHNNYYYY
+
+      
+   5\  45\  405\ 3645  1822
+0  9 \ 30 \ 270 \455
+   6  \(9)X
+
+0 5 9 6 45 30 405 ...
+0 5 45 405 3645 
+
+i = 0
+list = [0]
+while i < len(list) 
+	list[i].call_all()
+    append results to list
+0
+5
+9
+6
+45
+30
+59
+2
+56 i10
+
+      30  6X------------
+   5  45  3----------
+0  9  53  1-----------
+   6  0X-------------
+      72------------
+
+
+0 5 9 6 30 45 53

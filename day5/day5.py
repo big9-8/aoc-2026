@@ -103,7 +103,7 @@ def get_funcs(buttons:list[str]) -> list[callable]:
 
     return funcs
 
-def possible_values(funcs:list[callable], steps:int, start_val:int = 0) -> list[int]:
+def x_steps_values(funcs:list[callable], steps:int, start_val:int = 0) -> list[int]:
 
     vals = {tuple([-1]):start_val}
     for _ in range(0,steps):
@@ -115,10 +115,30 @@ def possible_values(funcs:list[callable], steps:int, start_val:int = 0) -> list[
         vals.update(new_vals)
 
     return list(set(vals.values()))
+
+def x_digits_values(funcs:list[callable], digits:int, start_val:int = 0) -> list[int]:
+
+    lim = 10**digits
+
+    vals = [start_val]
+    i = 0
+    while i < len(vals):
+        for func in funcs:
+            new_val = func(vals[i])
+            if new_val < lim and new_val not in vals:
+                vals.append(new_val)
+        i += 1
+
+    return vals
     
 def pt1(buttons:list[str], steps:int):
     funcs = get_funcs(buttons)
-    vals = possible_values(funcs, steps)
+    vals = x_steps_values(funcs, steps)
+    return np.sum(vals)
+
+def pt2(buttons:list[str], digits:int):
+    funcs = get_funcs(buttons)
+    vals = x_digits_values(funcs, digits)
     return np.sum(vals)
 
 def read_file(input_file:str) -> list[list]:
@@ -144,3 +164,5 @@ if __name__ == "__main__":
     buttons = read_file(args.buttons)
     ans1 = pt1(buttons, 3)
     print(ans1)
+    ans2 = pt2(buttons, 4)
+    print(ans2)
