@@ -1,0 +1,21 @@
+bread_search
+find the breadge
+start from one node
+L1: is this an edge?
+L2: check all neighbors. do they already have dist? if not, are they an edge? if not:
+L3: check all neighbors' neighbors. this is where I get lost
+
+if any node gets a value, that gets propagated back up, that's easy enough with recursion
+but if one node doesn't return a value, we don't want to immediately check its neighbors. that would be depth first
+    also side note but we need to pass in a list of all the nodes we've checked already so we don't walk backwards
+I don't thhink recursion works here sadly
+So L1 is still the same, but after we check this first node, we need to gather up the next batch of nodes to check
+    L2 is all this nodes connections
+    L3 would be the connections of those nodes minus ones that have already been checked
+
+So L2 we get a list of all the start nodes connections, check them, then go next
+L3 use all checked nodes (L1 + L2) as exclusion, get all non-excluded connections of L2, check those, go next, etc
+we can early out a bit by using the dist found by this when checking a different node in the future leads us back to this start node
+    we absolutely cannot use this. if we find a node with dist 4 how do we know we won't find an edge on the other side in the next layer
+but ultimately we're still rechecking a lottttt of stuff
+idk lets send it
