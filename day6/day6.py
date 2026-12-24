@@ -1,7 +1,12 @@
 import argparse
-from typing import Optional, Self
+from typing import Optional, Self, NamedTuple
 import logging 
 import sys
+import numpy as np
+import pandas as pd
+import json
+from functools import cached_property
+import math
 
 sys.setrecursionlimit(10000) 
 
@@ -10,11 +15,20 @@ logger.setLevel(logging.INFO)
 handler = logging.StreamHandler(sys.stdout)
 logger.addHandler(handler)
 
+class Coord(NamedTuple):
+    x:int
+    y:int
+
+    @cached_property
+    def mag(self):
+        return (self.x**2 + self.y**2)**0.5
+
 class Node:
     def __init__(self, num:int):
         self.num = num
         self.connections:list[Self] = []
         self.edge_dist = -1
+        self.coords:Coord
 
     def __repr__(self):
         conn_nums = ", ".join([str(n.num) for n in self.connections])
@@ -32,34 +46,37 @@ class Node:
     def is_corner(self):
         return len(self.connections) == 2
 
-    # def bread_search(self):
-    #     '''find the breadge'''
+    def _bread_search(self, ref_node_nums:list[int]):
+        '''find the breadge'''
 
-    #     dist = 0
-    #     found_dist = None
-        
-    #     # if its already an edge we're done
-    #     if not self.is_edge():
-    #         exclude = [self]
-    #         last_checked = [self]
+        dist = 0
+        self.found_dist_dict = {} # node num : dist
 
-    #         while True: #yolo
-    #             # check next onion layer of nodes
-    #             dist += 1
-    #             check:list[Node] = []
-    #             for node in last_checked:
-    #                 check.extend([n for n in node.connections if n not in exclude])
-                
-    #             # if there's an edge we're just done
-    #             if any([node.is_edge() for node in check]):
-    #                 break
+        # if this is a reference node... yeah I missed this one ngl
+        if self.num in ref_node_nums:
+            self.found_dist_dict[self.num] = dist
 
-    #             # otherwise prep for next layer
-    #             else:
-    #                 last_checked = check
-    #                 exclude.extend(last_checked)
+        last_checked = [self]
+        exclude = [self]
 
-    #     self.edge_dist = dist
+        while any([num not in self.found_dist_dict.keys() for num in ref_node_nums]):
+            # check next onion layer of nodes
+            dist += 1
+            check:list[Node] = []
+            # add a node's connection to the list to be checked if it hasn't been checked already and isn't aready on the list to check
+            for node in last_checked:
+                for conn in node.connections:
+                    if conn not in exclude and conn not in check:
+                        check.append(conn)
+
+            # if we found a reference node save it's dist
+            for check_node in check:
+                if check_node.num in ref_node_nums:
+                    self.found_dist_dict[check_node.num] = dist
+
+            last_checked = check
+            exclude.extend(last_checked)
+
 
     def propagate_edge(self, previous_edge_dist:int):
 
@@ -120,36 +137,66 @@ class NodeMap:
         pass
 
     def _explore_map(self):
-
-        # for node in self.nodes.values():
-        #     node.bread_search()
-
-        # '''Spiral in from corner marking edge dist of each node along the way '''
-        # # start from corner
-        # for node in self.nodes.values():
-        #     if node.is_corner:
-        #         break
-        
-        # dist = 0
-        # turns = 0
-        # while True: #yolo
-
-        #     # update dist
-        #     node.edge_dist = dist
-
-        #     # find next node to walk
-        #     uninit_connections = [n for n in node.connections if n.edge_dist == -1]
-
-        #     '''IM GOIN TO BED BRAINDUMP
-        #     Walk should start from corner, follow all 4 edges, then spiral in before hitting evaluated node
-        #     First node can pick either of its 2 options, then idfk im taking a bath why cant I just recurse into infinity fuck u python'''
-        #     if len(uninit_connections) == 2: 
-        #     for node in node.connections:
-
         for node in self.nodes.values():
             if node.is_edge:
                 node.propagate_edge(0)
                 break
+
+    def calc_array(self, ref_dict:dict[int,Coord]):
+
+        def _get_data_col_name(num:int):
+            return 'node'+str(num)+'_dist'
+
+        cols = ['node_num'] + [_get_data_col_name(n) for n in ref_dict.keys()]
+        dist_df_setup = []
+
+        # for each node, get dist from each reference point. Add to df for search
+        for node in self.nodes.values():
+            node._bread_search(ref_dict.keys())
+            this_df_setup = {'node_num':node.num}
+            for ref_node_num in ref_dict.keys():
+                this_df_setup[_get_data_col_name(ref_node_num)] = node.found_dist_dict[ref_node_num]
+            dist_df_setup.append(this_df_setup)
+
+        dist_df = pd.DataFrame(dist_df_setup)
+
+        # fine we're doing math ig
+        # first use first 2 ref points
+        def get_candidate_positions(ref_coord_0:Coord, ref_coord_1:Coord, d0, d1):
+            ref_vector_0_1 = Coord(
+                x = ref_coord_1.x - ref_coord_0.x,
+                y = ref_coord_1.y - ref_coord_0.y
+            )
+            
+            ref_angle_0_1 = math.atan2(**ref_vector_0_1)
+            
+            rel_target_angle_0_1 = math.acos(
+                (d0**2 + d1**2 - ref_vector_0_1.mag**2)/(2*d0*d1)
+            )
+            
+            candidate_0_1_a = Coord(
+                x = d0*math.cos(ref_angle_0_1 + rel_target_angle_0_1),
+                y = d0*math.sin(ref_angle_0_1 + rel_target_angle_0_1)
+            )
+            candidate_0_1_b = Coord(
+                x = d0*math.cos(ref_angle_0_1 - rel_target_angle_0_1),
+                y = d0*math.sin(ref_angle_0_1 - rel_target_angle_0_1)
+            )
+
+            return candidate_0_1_a, candidate_0_1_b
+
+        ordered_ref_vals = [val for val in ref_dict.values()]
+        ordered_ref_keys = [key for key in ref_dict.keys()]
+
+        d0 = node.found_dist_dict[ordered_ref_keys[0]]
+        d1 = node.found_dist_dict[ordered_ref_keys[1]]
+        d2 = node.found_dist_dict[ordered_ref_keys[2]]
+
+        candidates_0_1 = get_candidate_positions(ordered_ref_vals[0], ordered_ref_vals[1], d0, d1)
+        candidates_0_1 = get_candidate_positions(ordered_ref_vals[0], ordered_ref_vals[1], d0, d1)
+
+        return array
+                
 
     @property
     def center(self) -> Node:
@@ -163,6 +210,10 @@ class NodeMap:
 
 def pt1(map:NodeMap) -> int:
     return map.center.num
+
+def pt2(map:NodeMap, ref_points:dict[int, Coord], target_node) -> int:
+    array = map.calc_array(ref_points)
+    return map.nodes[target_node].coords
 
 def read_file(input_file:str) -> NodeMap:
     '''read input in'''
@@ -179,16 +230,29 @@ def read_file(input_file:str) -> NodeMap:
 
     return map
 
+def read_ref_point_json(path:str):
+    with open(path) as f:
+        raw_ref_point_dict = json.load(f)
+    return {int(key):Coord(*val) for key, val in raw_ref_point_dict.items()}
+
 def get_args(args:Optional[list[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument(dest = 'input_lines')
+    parser.add_argument(dest = 'ref_point_path')
     if args:
         return parser.parse_args(args)
     else:
         return parser.parse_args()
 
-if __name__ == "__main__":
+def main():
     args = get_args()
     map = read_file(args.input_lines)
+    ref_points = read_ref_point_json(args.ref_point_path)
+    
     ans1 = pt1(map)
     print(ans1)
+    ans2 = pt2(map, ref_points, 2026)
+    print(ans2)
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,66 @@
+guys I have a plan
+we have 3 points, maybe during our search we can also get the distances to those 3 points
+then Jarvis Triangulate This Man's Home Address
+
+so I don't actually know how to do that
+also I think that's overcomplicating it
+
+to do that, I would need to know the distance from each point I'm testing to all 3 reference points
+If I have all 3 distances for every point, I can just go through each of the coordinates, find the distance from those 
+coordinates to each of the reference points, and then find the node with those 3 distances instead of doing stupid lame math
+
+I think bread no work
+
+                3
+              3 2 3
+            3 2 1 2 3
+          3 2 1 0 1 2 3
+            3 2 1 2 3
+              3 2 3
+                3
+
+I think these sneaky worms made it so the grid doesn't actually touch 0,0 (or 1,1 or whatever he edges are)
+for the number of nodes I got the edges should be 41 units long, and my reference points have values a good deal greater than that
+I think we do have to work backwards from the distances to the coords
+balls 
+
+so we can use law of cosines to get any angles we need
+but need to go from angle to vector
+for a unit vector aligned with cartesian:
+x=cos(t) y=sin(t), or [cos(t), sin(t)]
+if it,s not aligned with cartesian (its not) we would have the vector from 1 reference point to another:
+$ [2x-1x, 2y-1y] = [Px, Py] = P (ref_vector)
+we would need to rotate by that angle, so we could do:
+$ arctan(Py/Px) = v (ref_angle)
+
+so new vector would be 
+[cos(t+v), sin(t+v)]
+
+but that can give 4 solutions
+really it's v + or - t
+but that's fine then we just do the same for another 2 pairs of sides and pick the solution that shows up in both
+also to make it easier just multiply each by the distance we know
+d = straight line target  dist to ref point 1
+$  [d1cos(v+t), d1sin(v+t)] = Qa (candidates)
+$  [d1cos(v-t), d1sin(v-t)] = Qb
+
+so now wth is t
+it is the angle from our ref point 1-2 line that point's in direction of the target. that's law of cosines
+$ t = arccos( (d1**2 + d2**2 - |P|**2)/(2*d1*d2) ) (rel_target_angle)
+
+$|P|=(Px**2 + Py**2)**0.5
+
+god. damn. it.
+we don't have straigh-line distances to ref points we have manhattan
+my brainnnnnn
+I might be claiming defeat on this one
+
+I mean there is still funny-circle-time
+we just find all the x,y points d1 away from ref1, d2 away from ref2, d3 away from ref3
+then find the one common point
+maybe there's a math to make that easier
+it should be a zip of [x1+(0->d), y1+(d->0)]
+I think I have made this 18 million times harder than it ever needed to be
+
+
+
