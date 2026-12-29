@@ -2,11 +2,9 @@ import argparse
 from typing import Optional, Self, NamedTuple
 import logging 
 import sys
-import numpy as np
 import pandas as pd
 import json
 from functools import cached_property
-import math
 
 sys.setrecursionlimit(10000) 
 
@@ -28,7 +26,7 @@ class Node:
         self.num = num
         self.connections:list[Self] = []
         self.edge_dist = -1
-        self.coords:Coord
+        self.coords:Optional[Coord] = None
 
     def __repr__(self):
         conn_nums = ", ".join([str(n.num) for n in self.connections])
@@ -41,10 +39,6 @@ class Node:
     @property
     def is_edge(self):
         return len(self.connections) < 4
-
-    @property
-    def is_corner(self):
-        return len(self.connections) == 2
 
     def _bread_search(self, ref_node_nums:list[int]):
         '''find the breadge'''
@@ -137,16 +131,21 @@ class NodeMap:
         pass
 
     def _explore_map(self):
+        logger.info('Propogating edges of map inward...')
         for node in self.nodes.values():
             if node.is_edge:
                 node.propagate_edge(0)
                 break
 
     def calc_array(self, ref_dict:dict[int,Coord]):
+        logger.info('Calculating coordinates of all nodes using the following reference points:')
+        for ref_num, ref_coords in ref_dict.items():
+            logger.info(f'Node {str(ref_num)} at: [{str(ref_coords.x)}, {str(ref_coords.y)}]')
 
         def _get_data_col_name(num:int):
             return 'node'+str(num)+'_dist'
 
+        logger.info('Calculating distance from all nodes to each reference point...')
         cols = ['node_num'] + [_get_data_col_name(n) for n in ref_dict.keys()]
         dist_df_setup = []
 
@@ -160,46 +159,109 @@ class NodeMap:
 
         dist_df = pd.DataFrame(dist_df_setup)
 
-        # fine we're doing math ig
-        # first use first 2 ref points
-        def get_candidate_positions(ref_coord_0:Coord, ref_coord_1:Coord, d0, d1):
-            ref_vector_0_1 = Coord(
-                x = ref_coord_1.x - ref_coord_0.x,
-                y = ref_coord_1.y - ref_coord_0.y
-            )
+        logger.info('Calculating coordinates...')
+        # WE'RE NOT DOING MATH STOP IT
+        # for each row, you have node num, dist from each ref point
+        all_possible_points:dict[int, list[Coord]] = {} # node_num:[possible coords]
+        for idx, row in dist_df.iterrows():
+            # iterating over each reference point
+            all_circle_points = []
+            for ref_node_num, ref_node_coord in ref_dict.items():
+
+                # draws points on a circle, counterclockwise, where each list(range()) is one quadrant
+                d = row[_get_data_col_name(ref_node_num)]
+                dx_list = list(range(d,0,-1)) + list(range(0,-d,-1)) + list(range(-d,0)) + list(range(0,d))
+                dy_list = list(range(0,d)) + list(range(d,0,-1)) + list(range(0,-d,-1)) + list(range(-d,0))
+
+                if not dx_list: dx_list = [0]
+                if not dy_list: dy_list = [0]
+
+                all_circle_points.append(
+                    # make a set where each element is a coordinate that is this row's target node's distance away fom the ref point
+                    set([
+                        Coord(ref_node_coord.x + dx, ref_node_coord.y + dy) 
+                        for dx, dy in zip(dx_list, dy_list)
+                    ])
+                )
+
+            # if one point satisfies all reference distances, we have a winner
+            found_points = set.intersection(*all_circle_points)
             
-            ref_angle_0_1 = math.atan2(**ref_vector_0_1)
-            
-            rel_target_angle_0_1 = math.acos(
-                (d0**2 + d1**2 - ref_vector_0_1.mag**2)/(2*d0*d1)
-            )
-            
-            candidate_0_1_a = Coord(
-                x = d0*math.cos(ref_angle_0_1 + rel_target_angle_0_1),
-                y = d0*math.sin(ref_angle_0_1 + rel_target_angle_0_1)
-            )
-            candidate_0_1_b = Coord(
-                x = d0*math.cos(ref_angle_0_1 - rel_target_angle_0_1),
-                y = d0*math.sin(ref_angle_0_1 - rel_target_angle_0_1)
-            )
+            if len(found_points) == 1:
+                self.nodes[row["node_num"]].coords = list(found_points)[0]  
+            elif len(found_points) > 1:
+                # I'm tired.
+                # We're getting multiple results, I think because these "circles" are diamonds bc manhattan dist, and sometimes share an entire edge
+                # If we get an inconclusive answer, save all possible answers to dict[node_num:[possible values]]
+                # At the end of this loop of df, loop through the dict
+                # for each node, remove any of the possible coords that are already taken. if there is only one not already taken, set it as this nodes coord and remove the node from unresolved dict
+                # continue looping though until all dict is empty (meaning all were resolved) OR if you want to be fancy and error-catch, we have a full loop through without any updates to the dict
+                # I think while updated and dict not empty: for dict_loop: if needs update: updated=True; do the update
+                all_possible_points[row["node_num"]] = found_points
+            else:
+                raise ValueError("Could not resolve coordinates for this row. Node " + str(row["node_num"]) + " failed round 1")
 
-            return candidate_0_1_a, candidate_0_1_b
+        if len(all_possible_points.keys()) > 0:
+            logger.info('Ambiguous points found, trying to resolve again...')
+            taken_values = [n.coords for n in self.nodes.values() if n.coords]
+            updated = True
+            # if we're out of ambiguous nodes, we done
+            while len(all_possible_points.keys()) > 0:
+                logger.info(f'Remaining unresolved points: {len(all_possible_points.keys())}')
+                updated = False
+                for node_num, possible_points in all_possible_points.items():
+                    # if the coordinate has been filled we can't use it again. removing it counts as an update
+                    all_possible_points[node_num] = all_possible_points[node_num] - set(taken_values)
+                    if all_possible_points[node_num] != possible_points: 
+                        updated = True
 
-        ordered_ref_vals = [val for val in ref_dict.values()]
-        ordered_ref_keys = [key for key in ref_dict.keys()]
+                    # if there's only one candidate left we have a winner
+                    if len(all_possible_points[node_num]) == 1:
+                        solved_point = all_possible_points[node_num].pop()
+                        updated = True
+                        taken_values.append(solved_point)
+                        self.nodes[node_num].coords = solved_point
+                    else:
+                        # if not, maybe we can try looking at this node's connections and see if they have been resolved?
+                        connected_coords = [n.coords for n in self.nodes[node_num].connections if n.coords]
+                        if connected_coords:
+                            finder_keeper = {
+                                # check if any is one point away x or y +-1 from all connected coords
+                                possible_point :
+                                all([
+                                    [
+                                        Coord(possible_point.x-1, possible_point.y) == coord,
+                                        Coord(possible_point.x+1, possible_point.y) == coord,
+                                        Coord(possible_point.x, possible_point.y-1) == coord,
+                                        Coord(possible_point.x, possible_point.y+1) == coord,
+                                    ].count(True) == 1
+                                    for coord in connected_coords
+                                ])
+                                for possible_point in all_possible_points[node_num]
+                            }
 
-        d0 = node.found_dist_dict[ordered_ref_keys[0]]
-        d1 = node.found_dist_dict[ordered_ref_keys[1]]
-        d2 = node.found_dist_dict[ordered_ref_keys[2]]
+                            if list(finder_keeper.values()).count(True) == 1:
+                                for coord, is_solution in finder_keeper.items():
+                                    if is_solution:
+                                        updated = True
+                                        # taken_values.append(coord)
+                                        self.nodes[node_num].coords = coord
+                                        break
 
-        candidates_0_1 = get_candidate_positions(ordered_ref_vals[0], ordered_ref_vals[1], d0, d1)
-        candidates_0_1 = get_candidate_positions(ordered_ref_vals[0], ordered_ref_vals[1], d0, d1)
+                    # no candidates remaining means we failed
+                    if len(all_possible_points[node_num]) == 0 and not self.nodes[node_num].coords:
+                        raise ValueError("Could not resolve coordinates for Node " + str(node_num) + ". Failed round 2")
 
-        return array
-                
+                if not updated:
+                    raise ValueError("No progress made on ambiguous points this loop. Exiting.")
+
+                # remove anything with coords, that means we found it
+                new_possible_points = {key: val for key, val in all_possible_points.items() if not self.nodes[key].coords}
+                all_possible_points = new_possible_points
 
     @property
     def center(self) -> Node:
+        logger.info('Calculating center node of map...')
         self._explore_map()
         max_dist = 0
         for node in self.nodes.values():
@@ -212,7 +274,7 @@ def pt1(map:NodeMap) -> int:
     return map.center.num
 
 def pt2(map:NodeMap, ref_points:dict[int, Coord], target_node) -> int:
-    array = map.calc_array(ref_points)
+    map.calc_array(ref_points)
     return map.nodes[target_node].coords
 
 def read_file(input_file:str) -> NodeMap:
@@ -220,6 +282,7 @@ def read_file(input_file:str) -> NodeMap:
     with open(input_file) as f:
         input_lines = f.read().splitlines()
 
+    logger.info('Creating Map from file...')
     map = NodeMap()
     for idx, line in enumerate(input_lines):
         start_node_txt, remaining_text = line.split("-")
@@ -250,8 +313,8 @@ def main():
     ref_points = read_ref_point_json(args.ref_point_path)
     
     ans1 = pt1(map)
-    print(ans1)
     ans2 = pt2(map, ref_points, 2026)
+    print(ans1)
     print(ans2)
 
 if __name__ == "__main__":
